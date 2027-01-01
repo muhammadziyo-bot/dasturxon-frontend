@@ -18,7 +18,7 @@ export const t = {
   bragText: (s, n) => `Natijam: ${s}/10. Quiz egasi: ${n}. Mendan o‘za olasizmi?`,
   again: 'Qayta o‘ynash (test)',
   viaTelegram: 'Do‘st, guruh yoki kanalga yuborish', copyLink: 'Havolani nusxalash', story: 'Hikoyaga joylash', picture: 'Dasturxon rasmi', viaOther: 'Boshqa ilovalar orqali',
-  bellHost: '🔔 Kim yechganini botdan bilish', bellGuest: '🔔 To‘rni olib qo‘yishsa, botdan bilish',
+  bell: '🔔 Botni boshlash',
   copy: 'Nusxalash', copied: 'Havola nusxalandi!',
   begin: 'Quizni boshlash', resume: 'Quizni davom ettirish', makeOwn: 'O‘zimnikini tuzish', goOwn: 'Mening dasturxonim', brag: 'Natijani ulashish',
   right: 'To‘g‘ri!', wrong: 'Unday emas', streak: (n) => `🔥 Ketma-ket ${n} ta`,

@@ -286,8 +286,6 @@ function render() {
     h('div.page', {},
       h('header.head', {}, h('h1', {}, own ? t.mine : t.whose(table.name)), lines.map((l) => l && h('p', {}, l)),
         own && h('button.link', { onclick: copyLink }, h('span', {}, tableLink().replace('https://', '')), h('b', {}, t.copy)),
-        // The bot writes to hosts about new guests, and to whoever loses the To‘r. Nobody else needs it.
-        !state.me.canWrite && (own || mine?.seat === 1) && h('div.tools', {}, h('button.tool.bell', { onclick: openBot }, own ? t.bellHost : t.bellGuest)),
         // Only when the server runs in test mode.
         table.canReplay && mine && h('div.tools', {}, h('button.tool', { onclick: act(() => play(true)) }, t.again))),
       h('section.table', {},
@@ -304,8 +302,10 @@ function render() {
 
 function dock(mine) {
   const { table, me } = state;
+  const bell = h('button.btn.quiet.bell', { onclick: openBot }, t.bell);
   if (table.own) {
     return [
+      !me.canWrite && bell, // hosts need it only until the bot can write to them
       !table.locked && h('button.btn.quiet', {
         onclick: () => review({ pack: 'aralash', quiz: structuredClone(table.quiz), cloth: table.cloth }),
       }, t.edit),
@@ -314,7 +314,7 @@ function dock(mine) {
   }
   const own = h('button.btn', { onclick: act(async () => { if (me.hosting) await openTable(); else packs(); }) }, me.hosting ? t.goOwn : t.makeOwn);
   if (table.play?.closed) return own;
-  if (mine) return [h('button.btn.quiet', { onclick: () => shareSheet() }, t.brag), own];
+  if (mine) return [h('button.btn.quiet', { onclick: () => shareSheet() }, t.brag), bell, own];
   return h('button.btn', { onclick: act(() => play()) }, table.play ? t.resume : t.begin);
 }
 
@@ -484,7 +484,7 @@ async function openTable(code) {
 /** Messages are only for those who start the bot themselves; nobody is asked for permission. */
 function openBot() {
   tg.openTelegramLink(`https://t.me/${state.bot}?start=xabar_${state.table.code}`);
-  state.me.canWrite = true; // hides the button; the server has the last word on the next opening
+  state.me.canWrite = true; // hides the host's button; the server has the last word on the next opening
   render();
 }
 
