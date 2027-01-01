@@ -408,6 +408,10 @@ function guestSheet(guest) {
     guest.dish && h('p.trait', {}, `${t.dishes[guest.dish][0]}. ${t.dishes[guest.dish][1]}`),
     guest.hasNote && (guest.note ? h('p.note', {}, guest.note) : h('p.meta', {}, t.secret)),
     h('div.actions', {},
+      state.table.own && guest.note && h('button.btn', { onclick: () => {
+        dialog.close();
+        tg.openTelegramLink(`https://t.me/${state.bot}?start=javob_${guest.id}`);
+      } }, t.reply),
       guest.mine && h('button.btn', { onclick: () => { dialog.close(); sitSheet(guest); } }, t.change),
       h('button.btn.quiet', { onclick: () => dialog.close() }, t.close),
       state.table.own && h('button.btn.plain', { onclick: (e) => {

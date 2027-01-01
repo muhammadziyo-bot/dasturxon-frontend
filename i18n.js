@@ -21,7 +21,7 @@ export const t = {
   savePicture: 'Rasmni saqlash', saving: 'Rasm saqlanmoqda…', drawing: 'Rasm chizilyapti…',
   instaSteps: ['Rasmni telefoningizga saqlang', 'Instagram’da Story ochib, rasmni tanlang', '«Havola» (Link) stikerini bosib, nusxalangan havolani qo‘ying'],
   picture: 'Dasturxon rasmi', viaOther: 'Boshqa ilovalar orqali',
-  bell: '🔔 Botni boshlash',
+  bell: '🔔 Botni boshlash', reply: '✍️ Botda javob berish',
   copy: 'Nusxalash', copied: 'Havola nusxalandi!',
   begin: 'Quizni boshlash', resume: 'Quizni davom ettirish', makeOwn: 'O‘zimnikini tuzish', goOwn: 'Mening dasturxonim', brag: 'Natijani ulashish',
   right: 'To‘g‘ri!', wrong: 'Unday emas', streak: (n) => `🔥 Ketma-ket ${n} ta`,
