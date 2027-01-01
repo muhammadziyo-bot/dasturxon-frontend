@@ -186,8 +186,7 @@ function review(draft) {
         Object.assign(state, await call('host', { cloth: draft.cloth, quiz: draft.quiz }), { landed: false });
         buzz();
         render();
-        if (first) shareSheet(askToWrite); // creating and inviting are one step
-        else askToWrite();
+        if (first) shareSheet(); // creating and inviting are one step
       }),
     }, t.publish)));
 }
@@ -287,6 +286,8 @@ function render() {
     h('div.page', {},
       h('header.head', {}, h('h1', {}, own ? t.mine : t.whose(table.name)), lines.map((l) => l && h('p', {}, l)),
         own && h('button.link', { onclick: copyLink }, h('span', {}, tableLink().replace('https://', '')), h('b', {}, t.copy)),
+        // The bot writes to hosts about new guests, and to whoever loses the To‘r. Nobody else needs it.
+        !state.me.canWrite && (own || mine?.seat === 1) && h('div.tools', {}, h('button.tool.bell', { onclick: openBot }, own ? t.bellHost : t.bellGuest)),
         // Only when the server runs in test mode.
         table.canReplay && mine && h('div.tools', {}, h('button.tool', { onclick: act(() => play(true)) }, t.again))),
       h('section.table', {},
@@ -378,7 +379,6 @@ function sitSheet(current) {
       buzz();
       render();
       showMySeat();
-      askToWrite();
     }),
   }, t.save);
   const dialog = sheet(h('h2', {}, t.which), h('div.menu', { role: 'radiogroup' }, picks), trait,
@@ -423,7 +423,7 @@ function shareText() {
   return table.own ? t.inviteText(me.name) : t.bragText(table.guests.find((g) => g.mine).score, table.name);
 }
 
-function shareSheet(onclose) {
+function shareSheet() {
   const preview = h('div.preview');
   const story = h('button.btn.quiet', { hidden: true }, t.story);
   const dialog = sheet(
@@ -441,7 +441,6 @@ function shareSheet(onclose) {
         }),
       }, t.viaOther),
       h('button.btn.plain', { onclick: () => dialog.close() }, t.close)));
-  if (onclose) dialog.addEventListener('close', onclose);
   // The picture appears when it is ready. Without one, sharing still works as text.
   call('card', { code: state.table.code }).then(({ url }) => {
     if (!url) return;
@@ -482,14 +481,11 @@ async function openTable(code) {
   render();
 }
 
-/** Lets the bot say "Jasur took your quiz: 8/10". Asked only once it makes sense. */
-function askToWrite() {
-  if (state.me.canWrite || !tg.isVersionAtLeast('6.9')) return;
-  setTimeout(() => tg.requestWriteAccess((ok) => {
-    if (!ok) return;
-    state.me.canWrite = true;
-    call('writable').catch(() => {});
-  }), 1500);
+/** Messages are only for those who start the bot themselves; nobody is asked for permission. */
+function openBot() {
+  tg.openTelegramLink(`https://t.me/${state.bot}?start=xabar_${state.table.code}`);
+  state.me.canWrite = true; // hides the button; the server has the last word on the next opening
+  render();
 }
 
 async function boot() {
