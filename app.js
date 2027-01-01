@@ -31,6 +31,10 @@ const show = (...nodes) => { root.replaceChildren(...nodes); scrollTo(0, 0); };
 const dockBar = (...buttons) => h('div.dock', {}, h('div', {}, buttons));
 const tick = () => tg.HapticFeedback?.selectionChanged();
 const buzz = (kind = 'success') => tg.HapticFeedback?.notificationOccurred(kind);
+/** 42 -> 0:42 */
+const clock = (s) => [...(s >= 3600 ? [Math.floor(s / 3600)] : []), Math.floor(s / 60) % 60, s % 60]
+  .map((n, i) => (i ? String(n).padStart(2, '0') : n)).join(':');
+const result = (g) => `${g.score}/10 · ${clock(g.time)}`;
 const metres = (guests) => (1.2 + Math.ceil(guests / 2) * 0.6).toFixed(1);
 
 function toast(text) {
@@ -203,6 +207,12 @@ async function play(again = false) {
   const marks = Array.from({ length: game.step }, (_, i) => (i < game.score ? 'yes' : 'no'));
   const plates = marks.map((m) => (m === 'yes' ? h('div', { svg: emptyPlate }) : h('div.miss', { svg: emptyPlate })));
   let streak = 0;
+  // The server keeps the real time; this only shows it.
+  const began = Date.now() - game.time * 1000;
+  const timer = h('p.timer', { role: 'timer' });
+  const showTime = () => { timer.textContent = `⏱ ${clock(Math.floor((Date.now() - began) / 1000))}`; };
+  showTime();
+  const ticking = setInterval(() => (timer.isConnected ? showTime() : clearInterval(ticking)), 1000);
 
   const ask = () => {
     const { step, question } = game;
@@ -243,7 +253,7 @@ async function play(again = false) {
       const { name, art } = option(question, side);
       return h('button.opt', { onclick: () => choose(side) }, art, name);
     });
-    show(h('div.screen', {}, progress, h('div.ask', {}, question.q && h('p.lead', {}, `${table.name}:`), h('h1', {}, question.q || t.likes(table.name))),
+    show(h('div.screen', {}, progress, timer, h('div.ask', {}, question.q && h('p.lead', {}, `${table.name}:`), h('h1', {}, question.q || t.likes(table.name))),
       h('div.duel', {}, cards), cheer, tray));
   };
   ask();
@@ -258,6 +268,7 @@ function finish({ score, table }) {
       h('div.score', { svg: emptyPlate }, h('b', {}, `${score}/10`)),
       h('h1', {}, me.seat === 1 ? t.seatedTor : t.seated(me.seat)),
       h('p.lead', {}, t.tiers[tier]),
+      h('p.lead', {}, t.took(clock(me.time))),
       table.total > 1 && h('p.lead', {}, t.seatOf(me.seat, table.total))),
     dockBar(h('button.btn', { onclick: () => { render(); showMySeat(); sitSheet(me); } }, t.bring)));
 }
@@ -280,8 +291,8 @@ function render() {
 
   const size = total > 0 && t.size(total, metres(total));
   const lines = own ? [size || t.empty]
-    : mine ? [`${mine.seat === 1 ? t.seatedTor : t.seated(mine.seat)} · ${mine.score}/10`, size]
-    : [t.dare(table.name), tor ? t.beat(tor.name, tor.score) : t.first];
+    : mine ? [`${mine.seat === 1 ? t.seatedTor : t.seated(mine.seat)} · ${result(mine)}`, size]
+    : [t.dare(table.name), tor ? t.beat(tor.name, result(tor)) : t.first, t.tie];
   show(
     h('div.page', {},
       h('header.head', {}, h('h1', {}, own ? t.mine : t.whose(table.name)), lines.map((l) => l && h('p', {}, l)),
@@ -341,9 +352,9 @@ function seat(guest, side, i, label) {
       h('div.who', {}, h('div.face', {}, '+'), h('div.name', {}, t.free)), tag, h('div.food', { style: `--i:${i}` }));
   }
   return h(`button.seat.${side}${guest.mine ? '.mine' : ''}`, { onclick: () => guestSheet(guest) },
-    h('div.who', {}, face(guest), h('div.name', {}, guest.name)), tag,
+    h('div.who', {}, face(guest), h('div.name', {}, guest.name), side !== 'top' && h('div.time', {}, clock(guest.time))), tag,
     h('div.food', { svg: dish(guest.dish ?? 'non'), style: `--i:${i}` }),
-    h('div.badges', {}, h('span.pts', {}, `${guest.score}/10`), guest.hasNote && h('span', {}, h('i', { svg: envelope }))));
+    h('div.badges', {}, h('span.pts', {}, side === 'top' ? result(guest) : `${guest.score}/10`), guest.hasNote && h('span', {}, h('i', { svg: envelope }))));
 }
 
 function sheet(...children) {
@@ -393,7 +404,7 @@ function guestSheet(guest) {
   });
   const dialog = sheet(
     h('div.big', { svg: dish(guest.dish ?? 'non') }),
-    h('h2', {}, guest.name), h('p.meta', {}, t.scored(guest.score)),
+    h('h2', {}, guest.name), h('p.meta', {}, t.scored(guest.score, clock(guest.time))),
     guest.dish && h('p.trait', {}, `${t.dishes[guest.dish][0]}. ${t.dishes[guest.dish][1]}`),
     guest.hasNote && (guest.note ? h('p.note', {}, guest.note) : h('p.meta', {}, t.secret)),
     h('div.actions', {},
@@ -432,6 +443,7 @@ function shareSheet() {
     h('p.note', {}, shareText(), h('br'), h('b', {}, tableLink())),
     h('div.actions', {},
       h('button.btn', { onclick: act(shareInTelegram) }, t.viaTelegram),
+      h('button.btn.insta', { onclick: () => { dialog.close(); instagramSheet(); } }, h('i', { svg: INSTAGRAM }), t.insta),
       story,
       h('button.btn.quiet', { onclick: copyLink }, t.copyLink),
       // The phone's own share menu (Instagram, WhatsApp, SMS...), where the device offers one.
@@ -453,6 +465,43 @@ function shareSheet() {
     };
     img.src = url;
   }).catch(() => {});
+}
+
+const INSTAGRAM = '<svg viewBox="0 0 24 24" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="2"><rect x="2.5" y="2.5" width="19" height="19" rx="5.5"/><circle cx="12" cy="12" r="4.4"/><circle cx="17.4" cy="6.6" r="1.3" fill="currentColor" stroke="none"/></svg>';
+
+/** Instagram takes no links from other apps, so: copy the link, save the picture, and explain the rest. */
+function instagramSheet() {
+  const preview = h('div.preview.tall', {}, h('p.meta', {}, t.drawing));
+  const copied = h('span.copied', { role: 'status' }, tableLink().replace('https://', ''));
+  const copy = async () => {
+    try { await navigator.clipboard.writeText(tableLink()); } catch { return; } // the link stays visible instead
+    copied.textContent = `✓ ${t.copied}`;
+    copied.classList.add('done');
+  };
+  let picture; // { url, file }
+  const save = h('button.btn.insta', { disabled: true, onclick: act(() => savePicture(picture)) }, t.savePicture);
+  const dialog = sheet(h('h2', {}, 'Instagram Story'), preview,
+    h('div.copyrow', {}, copied, h('button.tool', { onclick: copy }, t.copy)),
+    h('ol.steps.small', {}, t.instaSteps.map((s) => h('li', {}, s))),
+    save, h('button.btn.plain', { onclick: () => dialog.close() }, t.close));
+  copy(); // right away, while the tap still allows it
+  (async () => {
+    const { url } = await call('card', { code: state.table.code, tall: true });
+    const blob = await (await fetch(url)).blob();
+    picture = { url, file: new File([blob], 'dasturxon.jpg', { type: 'image/jpeg' }) };
+    preview.replaceChildren(h('img', { alt: t.picture, src: url }));
+    save.disabled = false;
+  })().catch(() => preview.replaceChildren(h('p.meta', {}, t.errors.other)));
+}
+
+async function savePicture({ url, file }) {
+  // On iPhones the share menu saves to Photos or opens Instagram; a plain download would go to Files.
+  const canShare = navigator.canShare?.({ files: [file] });
+  if (canShare && (tg.platform === 'ios' || !tg.isVersionAtLeast('8.0'))) {
+    try { await navigator.share({ files: [file] }); return; } catch (e) { if (e.name === 'AbortError') return; }
+  }
+  if (tg.isVersionAtLeast('8.0')) tg.downloadFile({ url: `${url}?save`, file_name: 'dasturxon.jpg' }, (yes) => yes && toast(t.saving));
+  else tg.openLink(`${url}?save`);
 }
 
 function shareToStory(url) {
