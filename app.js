@@ -190,9 +190,51 @@ function review(draft) {
         Object.assign(state, await call('host', { cloth: draft.cloth, quiz: draft.quiz }), { landed: false });
         buzz();
         render();
-        if (first) shareSheet(); // creating and inviting are one step
+        if (first) { // creating and inviting are one step
+          await offerMessages('host');
+          render(); // the bot button may no longer be needed
+          shareSheet();
+        }
       }),
     }, t.publish)));
+}
+
+// ---------- messages from the bot
+
+const remembered = (key) => { try { return localStorage.getItem(key); } catch { return null; } };
+const remember = (key) => { try { localStorage.setItem(key, '1'); } catch { /* then we ask again next time */ } };
+
+/**
+ * Offers messages from the bot, once per phone for each `kind` ('guest' or 'host'). Telegram's own window
+ * opens only after a yes here. Resolves to false if the card was closed without choosing.
+ */
+function offerMessages(kind) {
+  if (state.me.canWrite || remembered(`asked-${kind}`) || !tg.isVersionAtLeast('6.9')) return Promise.resolve(true);
+  return new Promise((resolve) => {
+    const { title, text, yes, no } = t.offer[kind];
+    let chosen = false;
+    const choose = (then) => () => { chosen = true; remember(`asked-${kind}`); dialog.close(); then(); };
+    const dialog = sheet(h('div.bigbell', { 'aria-hidden': 'true' }, '🔔'), h('h2', {}, title), h('p.meta', {}, text),
+      h('div.actions', {},
+        h('button.btn', { onclick: choose(() => {
+          try {
+            tg.requestWriteAccess((allowed) => {
+              if (allowed) {
+                state.me.canWrite = true;
+                call('writable').catch(() => {});
+              }
+              resolve(true);
+            });
+          } catch { resolve(true); }
+        }) }, yes),
+        h('button.btn.quiet', { onclick: choose(() => resolve(true)) }, no)));
+    dialog.addEventListener('close', () => { if (!chosen) resolve(false); });
+  });
+}
+
+/** Starting a quiz for the first time: the offer comes before the clock starts. */
+async function begin(again = false) {
+  if (again || state.table.play || await offerMessages('guest')) await play(again);
 }
 
 // ---------- playing
@@ -326,7 +368,7 @@ function dock(mine) {
   const own = h('button.btn', { onclick: act(async () => { if (me.hosting) await openTable(); else packs(); }) }, me.hosting ? t.goOwn : t.makeOwn);
   if (table.play?.closed) return own;
   if (mine) return [h('button.btn.quiet', { onclick: () => shareSheet() }, t.brag), bell, own];
-  return h('button.btn', { onclick: act(() => play()) }, table.play ? t.resume : t.begin);
+  return h('button.btn', { onclick: act(() => begin()) }, table.play ? t.resume : t.begin);
 }
 
 const COLOURS = ['#177f86', '#1c4fa0', '#a3162f', '#3d7a45', '#73409a', '#b5561c'];
@@ -347,7 +389,7 @@ function seat(guest, side, i, label) {
     const { own, guests, play: started } = state.table;
     // A free seat is an invitation: to the visitor to play, or to the host's friends.
     const used = guests.some((g) => g.mine) || started?.closed;
-    const tap = own ? () => shareSheet() : used && !state.table.canReplay ? null : act(() => play(used));
+    const tap = own ? () => shareSheet() : used && !state.table.canReplay ? null : act(() => begin(used));
     return h(`button.seat.free.${side}`, { onclick: tap, disabled: !tap },
       h('div.who', {}, h('div.face', {}, '+'), h('div.name', {}, t.free)), tag, h('div.food', { style: `--i:${i}` }));
   }

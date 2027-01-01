@@ -21,6 +21,10 @@ export const t = {
   savePicture: 'Rasmni saqlash', saving: 'Rasm saqlanmoqda…', drawing: 'Rasm chizilyapti…',
   instaSteps: ['Rasmni telefoningizga saqlang', 'Instagram’da Story ochib, rasmni tanlang', '«Havola» (Link) stikerini bosib, nusxalangan havolani qo‘ying'],
   picture: 'Dasturxon rasmi', viaOther: 'Boshqa ilovalar orqali',
+  offer: {
+    guest: { title: 'Natijangizdan xabardor bo‘ling', text: 'Kimdir sizdan o‘zib, to‘ringizni olsa yoki do‘stingiz yozuvingizga javob bersa, bot xabar beradi.', yes: 'Ha, xabar bering va boshlash', no: 'Shunchaki boshlash' },
+    host: { title: 'Do‘stlaringiz natijasini biling', text: 'Do‘stlaringiz quizingizni yechsa, bot sizga xabar beradi.', yes: 'Ha, xabar bering', no: 'Hozir emas' },
+  },
   bell: '🔔 Botni boshlash', reply: '✍️ Botda javob berish',
   copy: 'Nusxalash', copied: 'Havola nusxalandi!',
   begin: 'Quizni boshlash', resume: 'Quizni davom ettirish', makeOwn: 'O‘zimnikini tuzish', goOwn: 'Mening dasturxonim', brag: 'Natijani ulashish',
