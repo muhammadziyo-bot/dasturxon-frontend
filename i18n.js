@@ -21,6 +21,7 @@ export const t = {
   savePicture: 'Rasmni saqlash', saving: 'Rasm saqlanmoqda…', drawing: 'Rasm chizilyapti…',
   instaSteps: ['Rasmni telefoningizga saqlang', 'Instagram’da Story ochib, rasmni tanlang', '«Havola» (Link) stikerini bosib, nusxalangan havolani qo‘ying'],
   picture: 'Dasturxon rasmi', viaOther: 'Boshqa ilovalar orqali',
+  news: '📣 Yangiliklar kanali',
   rank: {
     open: '🏆 Reyting', title: 'Dasturxonlar reytingi', big: 'Eng katta', close: 'Eng qadrdon',
     bigText: 'Eng ko‘p mehmon yig‘gan dasturxonlar', closeText: 'Do‘stlari eng yaxshi biladigan mezbonlar. O‘rtacha ball, kamida 5 mehmon',

@@ -7,7 +7,7 @@ const tg = window.Telegram?.WebApp;
 const toRanking = tg?.initDataUnsafe?.start_param === 'reyting'; // the button under announcements
 const start = toRanking ? '' : tg?.initDataUnsafe?.start_param ?? '';
 const root = document.getElementById('app');
-const state = { bot: '', me: null, table: null, landed: false, viaRanking: false };
+const state = { bot: '', channel: null, me: null, table: null, landed: false, viaRanking: false };
 
 // ---------- helpers
 
@@ -102,6 +102,9 @@ function onPlate(text) {
 const bar = (marks, now) => h('div.bar', { role: 'img', 'aria-label': `${now + 1} / ${QUIZ_LENGTH}` },
   Array.from({ length: QUIZ_LENGTH }, (_, i) => h('i', { className: marks[i] ?? (i === now ? 'now' : '') })));
 
+/** A link to the news channel, where there is one. */
+const newsLink = () => state.channel && h('div.tools', {}, h('button.tool.news', { onclick: () => tg.openTelegramLink(state.channel) }, t.news));
+
 // ---------- making a quiz
 
 function welcome() {
@@ -112,7 +115,8 @@ function welcome() {
       h('div.spread', {}, ['anor', 'osh', 'non'].map((d) => h('div', { svg: dish(d) }))),
       h('h1', {}, t.welcome),
       h('ol.steps', {}, t.steps.map((s) => h('li', {}, s))),
-      h('div.tools', {}, h('button.tool.trophy', { onclick: act(() => openRanking()) }, t.rank.open))),
+      h('div.tools', {}, h('button.tool.trophy', { onclick: act(() => openRanking()) }, t.rank.open)),
+      newsLink()),
     dockBar(h('button.btn', { onclick: packs }, t.create)));
 }
 
@@ -354,7 +358,8 @@ function render() {
         rows,
         h('div.row.end.host', {}, h('div.seat', {},
           h('div.who', {}, face(table), h('div.name', {}, table.name)), h('div.food', { svg: teapot })))),
-      total > guests.length && h('p.more', {}, t.more(total - guests.length))),
+      total > guests.length && h('p.more', {}, t.more(total - guests.length)),
+      newsLink()),
     dockBar(dock(mine)));
   if (!state.landed) state.landed = true;
   else root.querySelectorAll('.food').forEach((el) => { el.style.animation = 'none'; });
@@ -522,7 +527,7 @@ function showRanking(data, tab) {
       own?.joined && place && h('p.yours', {}, `${t.rank.you}: ${t.rank.place(place)}`),
       list.length ? h('div.podium', {}, list.slice(0, 3).map(pillar)) : h('p.lead', {}, t.rank.empty),
       rows, more,
-      mine),
+      mine, newsLink()),
     dockBar(own
       ? h('button.btn', { onclick: act(() => openTable()) }, t.goOwn)
       : h('button.btn', { onclick: packs }, t.rank.make)));
