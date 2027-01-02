@@ -4,7 +4,8 @@ import { DISHES, dish, emptyPlate, envelope, isDrawn, teapot } from './art.js';
 import { OPTIONS, PACKS, draw } from './bank.js';
 
 const tg = window.Telegram?.WebApp;
-const start = tg?.initDataUnsafe?.start_param ?? '';
+const toRanking = tg?.initDataUnsafe?.start_param === 'reyting'; // the button under announcements
+const start = toRanking ? '' : tg?.initDataUnsafe?.start_param ?? '';
 const root = document.getElementById('app');
 const state = { bot: '', me: null, table: null, landed: false, viaRanking: false };
 
@@ -674,6 +675,7 @@ async function boot() {
         const data = await call('open', { code: start }, 75_000);
         Object.assign(state, data);
         render();
+        if (toRanking) { await openRanking(state.table?.code).catch(() => toast(t.errors.other)); return; }
         if (data.missing) toast(t.missing);
         else if (state.table?.own) askToRank();
         return;
