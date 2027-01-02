@@ -6,7 +6,7 @@ import { OPTIONS, PACKS, draw } from './bank.js';
 const tg = window.Telegram?.WebApp;
 const start = tg?.initDataUnsafe?.start_param ?? '';
 const root = document.getElementById('app');
-const state = { bot: '', me: null, table: null, landed: false };
+const state = { bot: '', me: null, table: null, landed: false, viaRanking: false };
 
 // ---------- helpers
 
@@ -35,6 +35,9 @@ const buzz = (kind = 'success') => tg.HapticFeedback?.notificationOccurred(kind)
 const clock = (s) => [...(s >= 3600 ? [Math.floor(s / 3600)] : []), Math.floor(s / 60) % 60, s % 60]
   .map((n, i) => (i ? String(n).padStart(2, '0') : n)).join(':');
 const result = (g) => `${g.score}/10 · ${clock(g.time)}`;
+/** Telegram's back button: shown while there is somewhere to go back to. */
+let goBack = null;
+const backTo = (fn) => { goBack = fn; if (fn) tg.BackButton?.show(); else tg.BackButton?.hide(); };
 const metres = (guests) => (1.2 + Math.ceil(guests / 2) * 0.6).toFixed(1);
 
 function toast(text) {
@@ -102,11 +105,13 @@ const bar = (marks, now) => h('div.bar', { role: 'img', 'aria-label': `${now + 1
 
 function welcome() {
   document.body.dataset.cloth = 'atlas';
+  backTo(null);
   show(
     h('div.screen', {},
       h('div.spread', {}, ['anor', 'osh', 'non'].map((d) => h('div', { svg: dish(d) }))),
       h('h1', {}, t.welcome),
-      h('ol.steps', {}, t.steps.map((s) => h('li', {}, s)))),
+      h('ol.steps', {}, t.steps.map((s) => h('li', {}, s))),
+      h('div.tools', {}, h('button.tool.trophy', { onclick: act(() => openRanking()) }, t.rank.open))),
     dockBar(h('button.btn', { onclick: packs }, t.create)));
 }
 
@@ -243,7 +248,7 @@ async function play(again = false) {
   const { table } = state;
   let game = await call('play', { code: table.code, again });
   if (game.done) return openTable(table.code);
-  tg.BackButton?.hide();
+  backTo(null);
   document.body.dataset.cloth = table.cloth;
   // After a resume we know how many were right, but not which; show them first.
   const marks = Array.from({ length: game.step }, (_, i) => (i < game.score ? 'yes' : 'no'));
@@ -322,7 +327,7 @@ const showMySeat = () => root.querySelector('.mine')?.scrollIntoView({ block: 'c
 function render() {
   const { table } = state;
   if (!table) return welcome();
-  if (table.own || !state.me.hosting) tg.BackButton?.hide(); else tg.BackButton?.show();
+  backTo(state.viaRanking ? () => openRanking() : table.own || !state.me.hosting ? null : () => openTable());
   document.body.dataset.cloth = table.cloth;
   const { guests, total, own } = table;
   const [tor, ...rest] = guests;
@@ -339,6 +344,7 @@ function render() {
     h('div.page', {},
       h('header.head', {}, h('h1', {}, own ? t.mine : t.whose(table.name)), lines.map((l) => l && h('p', {}, l)),
         own && h('button.link', { onclick: copyLink }, h('span', {}, tableLink().replace('https://', '')), h('b', {}, t.copy)),
+        h('div.tools', {}, h('button.tool.trophy', { onclick: act(() => openRanking(table.code)) }, t.rank.open)),
         // Only when the server runs in test mode.
         table.canReplay && mine && h('div.tools', {}, h('button.tool', { onclick: act(() => play(true)) }, t.again))),
       h('section.table', {},
@@ -462,6 +468,79 @@ function guestSheet(guest) {
       } }, t.remove)));
 }
 
+// ---------- the rankings
+
+const CROWN = '<svg viewBox="0 0 64 44" aria-hidden="true"><path d="M6 38 2 10l16 12L32 3l14 19 16-12-4 28z" fill="#f0b94a" stroke="#b97a14" stroke-width="2.5" stroke-linejoin="round"/><path d="M7 34h50v6H7z" fill="#d9962a"/><circle cx="32" cy="27" r="4" fill="#d42a5b"/><circle cx="17" cy="30" r="2.6" fill="#177f86"/><circle cx="47" cy="30" r="2.6" fill="#177f86"/><circle cx="2.8" cy="9" r="2.8" fill="#f3d48a"/><circle cx="32" cy="3.4" r="3.2" fill="#f3d48a"/><circle cx="61.2" cy="9" r="2.8" fill="#f3d48a"/></svg>';
+let cameFrom; // the table to go back to from the rankings
+
+async function openRanking(from = cameFrom, tab = state.tab ?? 'big') {
+  cameFrom = from;
+  const data = await call('ranking');
+  showRanking(data, tab);
+}
+
+function showRanking(data, tab) {
+  state.tab = tab;
+  document.body.dataset.cloth = 'atlas';
+  backTo(async () => openTable(cameFrom));
+  const { list, place, gap } = data[tab];
+  const { own } = data;
+  const value = (x) => (tab === 'big' ? t.rank.guests(x.guests) : `${t.rank.average(x.average)} · ${clock(x.pace)}`);
+  const visit = (x) => act(() => (x.mine ? openTable() : openTable(x.code, true)));
+  const pillar = (x, i) => h(`button.pillar.p${i + 1}${x.mine ? '.me' : ''}`, { onclick: visit(x) },
+    i === 0 && h('div.crown', { svg: CROWN }), face(x), h('div.name', {}, x.name), h('div.step', {}, h('b', {}, String(i + 1)), h('span', {}, value(x))));
+  const row = (x, i) => h('li', {}, h(`button${x.mine ? '.me' : ''}`, { onclick: visit(x) },
+    h('span.n', {}, String(i + 1)), face(x), h('span.name', {}, x.name), h('b', {}, value(x))));
+  const join = async (yes) => { showRanking(await call('rank', { join: yes }), tab); buzz(); if (!yes) toast(t.rank.left); };
+
+  // Ten at a time, so the page stays short.
+  const rows = h('ol.ranks');
+  const more = h('button.tool.next', { onclick: () => { tick(); grow(); } }, t.rank.next);
+  let count = 0;
+  const grow = () => {
+    rows.append(...list.slice(Math.max(3, count), count + 10).map((x, i) => row(x, Math.max(3, count) + i)));
+    count += 10;
+    more.hidden = count >= list.length;
+  };
+  grow();
+
+  const mine = own && h('div.standing', {},
+    place ? h('h2', {}, own.joined ? `${t.rank.you}: ${t.rank.place(place)}` : t.rank.would(place)) : h('h2', {}, t.rank.need(own.need || 1)),
+    place === 1 && own.joined ? h('p', {}, t.rank.first) : gap && h('p', {}, t.rank.gap(gap)),
+    own.joined
+      ? h('button.leave', { onclick: act(() => join(false)) }, t.rank.leave)
+      : [h('p', {}, t.rank.askText), h('button.btn', { onclick: act(() => join(true)) }, t.rank.yes)]);
+
+  show(
+    h('div.screen', {}, h('h1', {}, t.rank.title),
+      h('div.tabs', { role: 'tablist' }, ['big', 'close'].map((id) => h('button', {
+        role: 'tab', 'aria-selected': String(id === tab), onclick: () => { tick(); showRanking(data, id); },
+      }, t.rank[id]))),
+      h('p.lead', {}, t.rank[`${tab}Text`]),
+      h('p.tie', {}, t.rank[`${tab}Tie`]),
+      own?.joined && place && h('p.yours', {}, `${t.rank.you}: ${t.rank.place(place)}`),
+      list.length ? h('div.podium', {}, list.slice(0, 3).map(pillar)) : h('p.lead', {}, t.rank.empty),
+      rows, more,
+      mine),
+    dockBar(own
+      ? h('button.btn', { onclick: act(() => openTable()) }, t.goOwn)
+      : h('button.btn', { onclick: packs }, t.rank.make)));
+}
+
+/** Asked when hosts open their own table, until they answer. Closing the card asks again on another phone. */
+function askToRank() {
+  if (state.table.ranked !== null || !state.table.total || remembered('asked-rank')) return;
+  remember('asked-rank');
+  const answer = (yes) => act(async () => {
+    const data = await call('rank', { join: yes });
+    state.table.ranked = yes;
+    dialog.close();
+    if (yes) { buzz(); cameFrom = state.table.code; showRanking(data, 'big'); }
+  });
+  const dialog = sheet(h('div.crown', { svg: CROWN }), h('h2', {}, t.rank.askTitle), h('p.meta', {}, t.rank.askText),
+    h('div.actions', {}, h('button.btn', { onclick: answer(true) }, t.rank.yes), h('button.btn.quiet', { onclick: answer(false) }, t.rank.no)));
+}
+
 // ---------- actions
 
 /** Opens this person's dasturxon directly inside Telegram. */
@@ -571,8 +650,8 @@ async function shareInTelegram() {
 }
 
 /** Opens the table with this code, or the user's own. */
-async function openTable(code) {
-  Object.assign(state, await call('open', { code }), { landed: false });
+async function openTable(code, viaRanking = false) {
+  Object.assign(state, await call('open', { code }), { landed: false, viaRanking });
   render();
 }
 
@@ -596,6 +675,7 @@ async function boot() {
         Object.assign(state, data);
         render();
         if (data.missing) toast(t.missing);
+        else if (state.table?.own) askToRank();
         return;
       } catch (e) {
         if (e.refused || Date.now() > deadline) throw e;
@@ -614,7 +694,7 @@ if (tg?.initData) {
   tg.setHeaderColor('#4a1022');
   tg.setBackgroundColor('#4a1022');
   if (tg.isVersionAtLeast('7.10')) tg.setBottomBarColor('#4a1022');
-  tg.BackButton?.onClick(() => openTable().catch(() => toast(t.errors.other)));
+  tg.BackButton?.onClick(() => goBack?.()?.catch(() => toast(t.errors.other)));
   boot();
 } else {
   show(h('div.center', {}, h('div.art', { svg: teapot }), h('p', {}, t.outside)));

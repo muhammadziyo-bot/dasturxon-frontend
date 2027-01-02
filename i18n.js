@@ -21,6 +21,16 @@ export const t = {
   savePicture: 'Rasmni saqlash', saving: 'Rasm saqlanmoqda…', drawing: 'Rasm chizilyapti…',
   instaSteps: ['Rasmni telefoningizga saqlang', 'Instagram’da Story ochib, rasmni tanlang', '«Havola» (Link) stikerini bosib, nusxalangan havolani qo‘ying'],
   picture: 'Dasturxon rasmi', viaOther: 'Boshqa ilovalar orqali',
+  rank: {
+    open: '🏆 Reyting', title: 'Dasturxonlar reytingi', big: 'Eng katta', close: 'Eng qadrdon',
+    bigText: 'Eng ko‘p mehmon yig‘gan dasturxonlar', closeText: 'Do‘stlari eng yaxshi biladigan mezbonlar. O‘rtacha ball, kamida 5 mehmon',
+    bigTie: 'Mehmonlar soni teng bo‘lsa, shu songa birinchi yetgan yuqorida turadi', closeTie: 'Ball teng bo‘lsa, mehmonlari tezroq javob bergan yuqorida turadi', next: 'Keyingi 10 tani ko‘rsatish',
+    guests: (n) => `${n} mehmon`, place: (p) => `${p}-o‘rin`, average: (a) => `${String(Math.round(a * 10) / 10).replace('.', ',')}/10`, you: 'Siz',
+    gap: (n) => `Yana ${n} mehmon, va bir pog‘ona ko‘tarilasiz`, first: 'Siz birinchisiz! 👑', need: (n) => `Bu ro‘yxatga kirish uchun yana ${n} mehmon kerak`,
+    would: (p) => `Qo‘shilsangiz, o‘rningiz: ${p}`, empty: 'Bu yerda hali hech kim yo‘q. Birinchi bo‘ling!',
+    askTitle: 'Reytingga qo‘shilasizmi?', askText: 'Ismingiz, rasmingiz va mehmonlaringizni hamma ko‘radi. Boshqalar ham quizingizni yechib, mehmoningiz bo‘la oladi.',
+    yes: 'Ha, qo‘shilaman', no: 'Yo‘q, faqat do‘stlarim uchun', leave: 'Reytingdan chiqish', left: 'Dasturxoningiz reytingdan olindi', make: 'Dasturxon tuzib, reytingga chiqish',
+  },
   offer: {
     guest: { title: 'Natijangizdan xabardor bo‘ling', text: 'Kimdir sizdan o‘zib, to‘ringizni olsa yoki do‘stingiz yozuvingizga javob bersa, bot xabar beradi.', yes: 'Ha, xabar bering va boshlash', no: 'Shunchaki boshlash' },
     host: { title: 'Do‘stlaringiz natijasini biling', text: 'Do‘stlaringiz quizingizni yechsa, bot sizga xabar beradi.', yes: 'Ha, xabar bering', no: 'Hozir emas' },
